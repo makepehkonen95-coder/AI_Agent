@@ -1,28 +1,42 @@
+import argparse
 import os
+
 from dotenv import load_dotenv
 from openai import OpenAI
 
 
-load_dotenv()
-api_key = os.environ.get("OPENROUTER_API_KEY")
-
-client = OpenAI(
-    base_url="https://openrouter.ai/api/v1",
-    api_key=api_key,
-)
-
-
-
 def main():
-    print("Hello from projekti-ai-bot!")
+    parser = argparse.ArgumentParser(description="Chatbot")
+    parser.add_argument("user_prompt", type=str, help="User prompt")
+    args = parser.parse_args()
+
+    load_dotenv()
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+
     if api_key is None:
         raise RuntimeError("OPENROUTER_API_KEY is not set in the .env file.")
-    response = client.chat.completions.create(model = "openrouter/free", messages = [
-    {
-        "role": "user",
-        "content": "Why is Boot.dev such a great place to learn backend development? Use one paragraph maximum.",
-    }
-])
+
+    client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=api_key,
+)
+
+    response = client.chat.completions.create(
+        model="openrouter/free",
+        messages=[
+            {
+                "role": "user",
+                "content": args.user_prompt,
+            }
+        ],
+    )
+
+    if response.usage is None:
+        raise RuntimeError("Not enough tokens available.")
+
+    print(f"Prompt tokens: {response.usage.prompt_tokens}")
+    print(f"Response tokens: {response.usage.completion_tokens}")
+    print("Response:")
     print(response.choices[0].message.content)
 
 
