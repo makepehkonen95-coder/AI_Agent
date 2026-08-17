@@ -1,6 +1,6 @@
 import argparse
 import os
-import json
+import sys
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -38,29 +38,37 @@ def main():
     {"role": "user", "content": args.user_prompt},
 ]
 
-    response = generate_content(client, messages)
+    for _ in range(20):
+        response = generate_content(client, messages)
 
-    if response.usage is None:
-        raise RuntimeError("Not enough tokens available.")
+        if response.usage is None:
+            raise RuntimeError("Not enough tokens available.")
 
-    if args.verbose:
-        print(f"User prompt: {args.user_prompt}")
-        print(f"Prompt tokens: {response.usage.prompt_tokens}")
-        print(f"Response tokens: {response.usage.completion_tokens}")
+        if args.verbose:
+            print(f"User prompt: {args.user_prompt}")
+            print(f"Prompt tokens: {response.usage.prompt_tokens}")
+            print(f"Response tokens: {response.usage.completion_tokens}")
 
-    message = response.choices[0].message
+        message = response.choices[0].message
+        messages.append(message)
 
-    if message.tool_calls:
-        for tool_call in message.tool_calls:
-            result_message = call_function(tool_call, verbose=args.verbose)
+        if message.tool_calls:
+            for tool_call in message.tool_calls:
+                result_message = call_function(tool_call, verbose=args.verbose)
 
-            if not result_message.get("content"):
-                raise RuntimeError("Function call returned empty content.")
+                if not result_message.get("content"):
+                    raise RuntimeError("Function call returned empty content.")
 
-            if args.verbose:
-                print(f"-> {result_message['content']}")
-    else:
-        print(message.content)
+                if args.verbose:
+                    print(f"-> {result_message['content']}")
+
+                messages.append(result_message)
+        else:
+            print(message.content)
+            return
+
+    print("Error: Reached maximum iterations without a final response.")
+    sys.exit(1)
 
 
 if __name__ == "__main__":
